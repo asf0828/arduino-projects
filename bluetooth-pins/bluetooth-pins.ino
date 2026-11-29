@@ -41,15 +41,21 @@ void turnAllOff() {
   digitalWrite(OUTPUT_3, LOW);
 }
 
+// Runs once at startup: opens the Bluetooth link and prepares the outputs
 void setup() {
+  // Start the software serial port that talks to the Bluetooth module
   bluetoothModule.begin(BT_BAUD_RATE);
 
+  // Configure the three controlled pins as outputs
   pinMode(OUTPUT_1, OUTPUT);
   pinMode(OUTPUT_2, OUTPUT);
   pinMode(OUTPUT_3, OUTPUT);
+
+  // Start from a known state with every output off
   turnAllOff();
 }
 
+// Runs continuously: waits for a command and applies it to the outputs
 void loop() {
   // Nothing to do until a command arrives
   if (!bluetoothModule.available()) {

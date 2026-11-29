@@ -41,8 +41,9 @@ const int SEGMENT_PINS[7] = {4, 5, 6, 7, 8, 9, 10};
 const byte DIGIT_0[7] = {1, 1, 1, 1, 1, 1, 0};
 const byte DIGIT_1[7] = {0, 1, 1, 0, 0, 0, 0};
 
-// Last switch state that was logged, so the serial monitor only shows changes
-int lastState = -1;
+// Last switch combination that was logged, so the serial monitor only shows
+// changes. Starts at -1 so the first reading is always logged.
+int lastLoggedCombination = -1;
 
 // Lights the segments of the given digit pattern
 void showDigit(const byte pattern[7]) {
@@ -51,26 +52,34 @@ void showDigit(const byte pattern[7]) {
   }
 }
 
+// Runs once at startup: configures every pin and opens the serial port
 void setup() {
+  // Switches are plain inputs. No pull-up or pull-down is needed because each
+  // switch always connects its pin to either 5 V or GND.
   pinMode(SWITCH_A, INPUT);
   pinMode(SWITCH_B, INPUT);
 
+  // Both LEDs are outputs driven directly by the Arduino
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
+
+  // Every display segment is an output as well
   for (int i = 0; i < 7; i++) {
     pinMode(SEGMENT_PINS[i], OUTPUT);
   }
 
+  // Serial monitor at 9600 baud, used to log each switch combination
   Serial.begin(9600);
 }
 
+// Runs continuously: reads the switches and updates the LEDs and the display
 void loop() {
-  // Read both inputs
-  bool a = digitalRead(SWITCH_A) == HIGH;
-  bool b = digitalRead(SWITCH_B) == HIGH;
+  // Read both inputs (true means the switch is on)
+  bool switchAOn = digitalRead(SWITCH_A) == HIGH;
+  bool switchBOn = digitalRead(SWITCH_B) == HIGH;
 
   // AND gate: access is granted only when A and B are both on
-  bool accessGranted = a && b;
+  bool accessGranted = switchAOn && switchBOn;
 
   if (accessGranted) {
     // Turn the red LED off first so both LEDs are never on at the same time
@@ -84,14 +93,17 @@ void loop() {
     showDigit(DIGIT_0);
   }
 
-  // Log every change of the switches to the serial monitor (9600 baud)
-  int state = (a ? 2 : 0) + (b ? 1 : 0);
-  if (state != lastState) {
+  // Encode the two switches as a 2-bit number (A is the high bit, B the low
+  // bit), so 0..3 identifies each of the four combinations
+  int switchCombination = (switchAOn ? 2 : 0) + (switchBOn ? 1 : 0);
+
+  // Log the combination to the serial monitor only when it changes
+  if (switchCombination != lastLoggedCombination) {
     Serial.print("A=");
-    Serial.print(a);
+    Serial.print(switchAOn);
     Serial.print(" B=");
-    Serial.print(b);
+    Serial.print(switchBOn);
     Serial.println(accessGranted ? "  -> access granted (1)" : "  -> access denied (0)");
-    lastState = state;
+    lastLoggedCombination = switchCombination;
   }
 }
